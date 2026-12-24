@@ -18,7 +18,7 @@ Add to your ESPHome YAML:
 
 ```yaml
 external_components:
-  - source: github://denislooby/esphome-magnus-hawki
+  - source: github://andrew-downey/esphome-magnus-hawki
     components: [magnus_hawki]
 ```
 
