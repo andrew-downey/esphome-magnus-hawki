@@ -2,6 +2,31 @@
 
 ESPHome external component for the **Magnus HAWKi** radar oil tank level monitor. Reads oil level via BLE from an ESP32 and exposes it to Home Assistant.
 
+## Fork differences from upstream
+
+This fork is based on [denislooby/esphome-magnus-hawki](https://github.com/denislooby/esphome-magnus-hawki). As of this writing, upstream `main` still uses the original linear level calculation and connected reads only. This fork adds the following:
+
+### Included from upstream PR #2 (not yet merged upstream)
+
+From [PR #2 by Huckcity](https://github.com/denislooby/esphome-magnus-hawki/pull/2) — advertisement decoding and a connection fix:
+
+- **Passive readings from BLE advertisements.** The HAWKi broadcasts its latest reading (timestamp, distance, battery %, firmware version) in manufacturer data. The component decodes these without connecting, so readings arrive hourly at no cost to the HAWKi battery and without blocking the Magnus app.
+- **`battery_level` sensor.** Battery % decoded from advertisements — the value the Magnus app shows. The temporary `1930`/`1967` battery-candidate reads are removed.
+- **Fix: drop unrequested connections.** `BLEClient::setup()` re-enables the client after this component's `setup()`, so with `auto_connect` it connected at boot on its own — and with `update_interval: never` it stayed connected indefinitely. The component now tracks requested connections and drops any it didn't ask for.
+
+### Fork-only: configurable tank geometry
+
+Upstream calculates level as depth ÷ height (linear), which is wrong for a horizontal cylinder by up to ~5.8 percentage points. This fork replaces it with shape-based volume calculation:
+
+- **`tank_shape`**: `horizontal_cylinder` (circular-segment area, heel-aware), `vertical_cylinder`, `rectangular`, or `linear` (legacy depth-only, still supported for existing configs).
+- **Configurable dimensions**: `tank_diameter`, `tank_length`, `tank_width`, `tank_depth`, `tank_ends` (`flat` / `dished`) and `end_depth` (spherical-cap height for dished ends). `level` is % of *usable* capacity (surface at the outflow pipe = 0%, at the tank top = 100%); oil below the outflow pipe is never counted.
+- **New `volume` sensor** (litres above the outflow pipe), in addition to `distance` and `level`.
+- **Fix: `offset` double-count.** Depth above the outflow is `tank_height - distance`; the old formula added `offset` back, overstating depth whenever `offset != 0`.
+- **Pure, unit-tested maths** in `components/magnus_hawki/tank_math.h` (no ESPHome dependencies), with tests in `tests/tank_math_test.cpp`.
+- Shape-specific config validation in `__init__.py` (e.g. a cylinder without a diameter is rejected at `esphome config` time).
+
+See [Tank Calibration](#tank-calibration) below for the formulas.
+
 ## What is the Magnus HAWKi?
 
 The [Magnus HAWKi](https://magnusmonitors.com/) is a battery-powered radar sensor that measures oil tank levels through plastic without drilling. It uses an Acconeer pulsed coherent radar on a Nordic nRF52840 chip, communicating via BLE only (no WiFi/cloud on consumer version).
