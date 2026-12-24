@@ -47,8 +47,14 @@ ble_client:
 # Use the "read cache" button to read cached data on demand.
 magnus_hawki:
   ble_client_id: hawki_ble
-  tank_height: 1040      # mm - distance from sensor to outflow pipe (usable depth)
-  offset: 0              # mm - distance from sensor to tank top (0 if flush-mounted)
+  tank_shape: horizontal_cylinder  # horizontal_cylinder | vertical_cylinder | rectangular | linear
+  tank_diameter: 1040              # mm - inner diameter (cylinders)
+  tank_length: 2000                # mm - inner length (horizontal cylinder, needed for litres)
+  tank_height: 1040                # mm - distance from sensor to outflow pipe
+                                  # (omit for a horizontal cylinder to assume outflow at tank bottom)
+  offset: 0                        # mm - distance from sensor to tank top (0 if flush-mounted)
+  # tank_ends: flat                # flat | dished (dished needs end_depth + tank_length)
+  # end_depth: 260                 # mm - spherical-cap height of each dished end
   update_interval: 14400s # How often to read cached data (default: 4 hours)
 
 # Sensors
@@ -58,6 +64,10 @@ sensor:
       name: "Oil Tank Distance"
     level:
       name: "Oil Tank Level"
+    battery_level:
+      name: "Oil Tank Battery"
+    volume:
+      name: "Oil Tank Volume"
 
 text_sensor:
   - platform: magnus_hawki
