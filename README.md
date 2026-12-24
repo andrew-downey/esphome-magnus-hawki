@@ -6,15 +6,13 @@ ESPHome external component for the **Magnus HAWKi** radar oil tank level monitor
 
 This fork is based on [denislooby/esphome-magnus-hawki](https://github.com/denislooby/esphome-magnus-hawki). As of this writing, upstream `main` still uses the original linear level calculation and connected reads only. This fork adds the following:
 
-### Included from upstream PR #2 (not yet merged upstream)
-
-From [PR #2 by Huckcity](https://github.com/denislooby/esphome-magnus-hawki/pull/2) — advertisement decoding and a connection fix:
+### Advertisement decoding and connection handling
 
 - **Passive readings from BLE advertisements.** The HAWKi broadcasts its latest reading (timestamp, distance, battery %, firmware version) in manufacturer data. The component decodes these without connecting, so readings arrive hourly at no cost to the HAWKi battery and without blocking the Magnus app.
 - **`battery_level` sensor.** Battery % decoded from advertisements — the value the Magnus app shows. The temporary `1930`/`1967` battery-candidate reads are removed.
 - **Fix: drop unrequested connections.** `BLEClient::setup()` re-enables the client after this component's `setup()`, so with `auto_connect` it connected at boot on its own — and with `update_interval: never` it stayed connected indefinitely. The component now tracks requested connections and drops any it didn't ask for.
 
-### Fork-only: configurable tank geometry
+### Configurable tank geometry
 
 Upstream calculates level as depth ÷ height (linear), which is wrong for a horizontal cylinder by up to ~5.8 percentage points. This fork replaces it with shape-based volume calculation:
 
