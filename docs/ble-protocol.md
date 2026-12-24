@@ -163,14 +163,9 @@ After a fresh measurement, `1962` and `1993` hold the new value and time.
 
 ## Distance to Level
 
-The radar measures from the sensor down to the oil surface, so distance increases as the tank empties:
+The radar measures from the sensor down to the oil surface, so distance increases as the tank empties. Depth above the outflow pipe is `tank_height - distance` (`offset` cancels — it is already inside `tank_height`).
 
-```
-oil_depth = tank_height - (distance - offset)
-level_%   = oil_depth / tank_height * 100     (clamped to 0–100)
-```
-
-`tank_height` is the distance from the sensor to the outflow pipe, and `offset` is the distance from the sensor to the tank top. These are the same values entered in the Magnus app.
+`level` is the volume above the outflow pipe as a percentage of usable capacity, computed from the configured tank shape (see README "Tank Calibration"): circular-segment area for a horizontal cylinder, linear for vertical cylinders, rectangular tanks, and the legacy `linear` mode. `tank_height` is the distance from the sensor to the outflow pipe, and `offset` is the distance from the sensor to the tank top. These are the same values entered in the Magnus app.
 
 ## Open Questions
 

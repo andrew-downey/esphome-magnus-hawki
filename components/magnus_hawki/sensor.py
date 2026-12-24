@@ -5,6 +5,7 @@ from esphome.const import (
     CONF_ID,
     ICON_RULER,
     STATE_CLASS_MEASUREMENT,
+    UNIT_LITRE,
     UNIT_MILLIMETER,
     UNIT_PERCENT,
 )
@@ -15,6 +16,7 @@ DEPENDENCIES = ["magnus_hawki"]
 
 CONF_DISTANCE = "distance"
 CONF_LEVEL = "level"
+CONF_VOLUME = "volume"
 
 CONFIG_SCHEMA = cv.Schema(
     {
@@ -31,6 +33,12 @@ CONFIG_SCHEMA = cv.Schema(
             accuracy_decimals=1,
             state_class=STATE_CLASS_MEASUREMENT,
         ),
+        cv.Optional(CONF_VOLUME): sensor.sensor_schema(
+            unit_of_measurement=UNIT_LITRE,
+            icon="mdi:oil",
+            accuracy_decimals=0,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
     }
 )
 
@@ -45,3 +53,7 @@ async def to_code(config):
     if level_config := config.get(CONF_LEVEL):
         sens = await sensor.new_sensor(level_config)
         cg.add(parent.set_level_sensor(sens))
+
+    if volume_config := config.get(CONF_VOLUME):
+        sens = await sensor.new_sensor(volume_config)
+        cg.add(parent.set_volume_sensor(sens))
