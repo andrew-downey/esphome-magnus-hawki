@@ -41,11 +41,22 @@ void MagnusHawki::setup() {
 
 void MagnusHawki::dump_config() {
   ESP_LOGCONFIG(TAG, "Magnus HAWKi:");
-  ESP_LOGCONFIG(TAG, "  Tank Height: %.0f mm", this->tank_height_);
-  ESP_LOGCONFIG(TAG, "  Sensor Offset: %.0f mm", this->offset_);
+  ESP_LOGCONFIG(TAG, "  Tank Shape: %s", geometry_.shape == TankShape::HORIZONTAL_CYLINDER ? "horizontal_cylinder"
+                                       : geometry_.shape == TankShape::VERTICAL_CYLINDER   ? "vertical_cylinder"
+                                       : geometry_.shape == TankShape::RECTANGULAR        ? "rectangular"
+                                                                                          : "linear");
+  ESP_LOGCONFIG(TAG, "  Tank Height: %.0f mm", this->geometry_.tank_height);
+  ESP_LOGCONFIG(TAG, "  Sensor Offset: %.0f mm", this->geometry_.offset);
+  ESP_LOGCONFIG(TAG, "  Tank Diameter: %.0f mm", this->geometry_.diameter);
+  ESP_LOGCONFIG(TAG, "  Tank Length: %.0f mm", this->geometry_.length);
+  ESP_LOGCONFIG(TAG, "  Tank Width: %.0f mm", this->geometry_.width);
+  ESP_LOGCONFIG(TAG, "  Tank Depth: %.0f mm", this->geometry_.depth);
+  ESP_LOGCONFIG(TAG, "  Tank Ends: %s (end depth %.0f mm)", this->geometry_.dished ? "dished" : "flat",
+                this->geometry_.end_depth);
   ESP_LOGCONFIG(TAG, "  Mode: advertisement decoding + cache read (button for fresh measurement)");
   LOG_SENSOR("  ", "Distance", this->distance_sensor_);
   LOG_SENSOR("  ", "Level", this->level_sensor_);
+  LOG_SENSOR("  ", "Volume", this->volume_sensor_);
   LOG_SENSOR("  ", "Battery", this->battery_sensor_);
   LOG_TEXT_SENSOR("  ", "Last Read", this->last_read_sensor_);
   LOG_UPDATE_INTERVAL(this);
@@ -348,14 +359,24 @@ void MagnusHawki::publish_distance_(float distance, const char *source) {
     this->distance_sensor_->publish_state(distance);
   }
 
-  if (this->level_sensor_ != nullptr && this->tank_height_ > 0) {
-    float oil_depth = this->tank_height_ - (distance - this->offset_);
-    float level = (oil_depth / this->tank_height_) * 100.0f;
-    if (level < 0.0f) level = 0.0f;
-    if (level > 100.0f) level = 100.0f;
-    ESP_LOGI(TAG, "Oil level: %.1f%% (depth=%.0fmm, tank=%.0fmm, offset=%.0fmm)",
-             level, oil_depth, this->tank_height_, this->offset_);
-    this->level_sensor_->publish_state(level);
+  if (this->level_sensor_ != nullptr || this->volume_sensor_ != nullptr) {
+    TankReading reading = calculate_tank_reading(distance, this->geometry_);
+    if (!reading.valid) {
+      ESP_LOGW(TAG, "Tank geometry not configured (need tank_height, or tank_diameter for cylinders), skipping level/volume");
+      return;
+    }
+    if (this->level_sensor_ != nullptr) {
+      ESP_LOGI(TAG, "Oil level: %.1f%% (distance=%.0fmm)", reading.level_percent, distance);
+      this->level_sensor_->publish_state(reading.level_percent);
+    }
+    if (this->volume_sensor_ != nullptr) {
+      if (reading.has_volume) {
+        ESP_LOGI(TAG, "Oil volume: %.0f L", reading.volume_litres);
+        this->volume_sensor_->publish_state(reading.volume_litres);
+      } else {
+        ESP_LOGW(TAG, "Volume not computable for this geometry (missing tank_length / footprint), skipping volume");
+      }
+    }
   }
 }
 

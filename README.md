@@ -18,7 +18,7 @@ Add to your ESPHome YAML:
 
 ```yaml
 external_components:
-  - source: github://denislooby/esphome-magnus-hawki
+  - source: github://andrew-downey/esphome-magnus-hawki
     components: [magnus_hawki]
 ```
 
@@ -35,8 +35,11 @@ ble_client:
 
 magnus_hawki:
   ble_client_id: hawki_ble
-  tank_height: 1040      # mm - distance from sensor to outflow pipe
-  offset: 0              # mm - distance from sensor to tank top (0 if flush)
+  tank_shape: horizontal_cylinder
+  tank_diameter: 1040      # mm - inner diameter
+  tank_length: 2000        # mm - inner length (needed for the volume sensor)
+  tank_height: 1040        # mm - distance from sensor to outflow pipe
+  offset: 0                # mm - distance from sensor to tank top (0 if flush)
   update_interval: 14400s
 
 sensor:
@@ -47,6 +50,8 @@ sensor:
       name: "Oil Tank Level"
     battery_level:
       name: "Oil Tank Battery"
+    volume:
+      name: "Oil Tank Volume"
 
 text_sensor:
   - platform: magnus_hawki
@@ -68,7 +73,13 @@ button:
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `ble_client_id` | Yes | - | ID of the `ble_client` connected to your HAWKi |
-| `tank_height` | No | - | Distance from sensor to outflow pipe in mm (usable oil depth) |
+| `tank_shape` | No | inferred | `horizontal_cylinder`, `vertical_cylinder`, `rectangular`, or `linear` (legacy depth-only). Inferred as `horizontal_cylinder` when `tank_diameter` is set, otherwise `linear` |
+| `tank_diameter` | Shape-dependent | - | Inner diameter in mm (cylinders; required) |
+| `tank_length` | No | - | Inner length in mm along the axis (horizontal cylinder; required for the volume sensor and for dished ends) |
+| `tank_width` / `tank_depth` | Shape-dependent | - | Inner footprint dimensions in mm (`rectangular`; both required) |
+| `tank_ends` | No | `flat` | `flat` or `dished` (horizontal cylinder only) |
+| `end_depth` | Dished only | - | Spherical-cap height of each dished end in mm (required when `tank_ends: dished`) |
+| `tank_height` | Shape-dependent | - | Distance from sensor to outflow pipe in mm. Required for `vertical_cylinder`, `rectangular`, and `linear`; for a horizontal cylinder, omit to assume the outflow is at the tank bottom |
 | `offset` | No | `0` | Distance from sensor to tank top in mm (0 if flush-mounted) |
 | `update_interval` | No | `14400s` | How often to connect and read cached data (4 hours). Advertisements already deliver each hourly reading, so this can be long or `never` |
 
@@ -77,7 +88,8 @@ button:
 | Sensor | Unit | Description |
 |---|---|---|
 | `distance` | mm | Raw distance from radar sensor to oil surface |
-| `level` | % | Oil level percentage (requires `tank_height`) |
+| `level` | % | Oil level as % of usable capacity (surface at the outflow pipe = 0%, at the tank top = 100%) |
+| `volume` | L | Usable volume above the outflow pipe (requires dimensions sufficient for litres) |
 | `battery_level` | % | HAWKi battery, decoded from advertisements (the value the Magnus app shows) |
 
 **Text Sensor Platform**
@@ -110,12 +122,22 @@ The Magnus HAWKi advertises as `Magnus-{ID}-{suffix}`. To find the MAC address:
 
 These match the values you set during Magnus app setup:
 
-- **`offset`**: Distance from the sensor to the top of the tank opening (in mm). Set to `0` if the sensor is flush-mounted at the tank top.
-- **`tank_height`**: Distance from the sensor down to the outflow pipe (in mm). This is the usable oil depth — the distance the oil can fill from outflow pipe up to the sensor.
+- **`offset`**: Distance from the sensor to the top of the tank (in mm). Set to `0` if the sensor is flush-mounted at the tank top.
+- **`tank_height`**: Distance from the sensor down to the outflow pipe (in mm). This is the usable oil depth — the distance the oil can fill from outflow pipe up to the tank top. For a horizontal cylinder, omit it to assume the outflow is at the tank bottom. Oil below the outflow pipe (the heel) is never counted in `level` or `volume`.
+- **`tank_diameter` / `tank_length`**: Inner diameter and length of a horizontal cylinder (mm). `level` uses the circular-segment area; `volume` additionally needs `tank_length`. Set `tank_ends: dished` plus `end_depth` (spherical-cap height of each end) for dished ends.
+- **`vertical_cylinder`**: `tank_diameter` + `tank_height` (level is linear; volume is area × depth above the outflow).
+- **`rectangular`**: `tank_width` + `tank_depth` (footprint) + `tank_height`.
+- **`linear`** (or `tank_height` alone, for existing configs): legacy depth-only percentage.
 
-The level percentage is calculated as: `level = ((tank_height - (distance - offset)) / tank_height) * 100`
+The level percentage is the **volume above the outflow pipe as a percentage of usable capacity** (100% = surface at the tank top). For a horizontal cylinder, with depth `h` from the tank bottom and radius `r`:
 
-For example, with `offset: 0` and `tank_height: 1040`, a distance reading of 95mm gives: `(1040 - 95) / 1040 = 90.9%`
+```
+A(h)     = r²·acos((r−h)/r) − (r−h)·√(2rh − h²)
+level_%  = (A(h) − A(heel)) / (π·r² − A(heel)) × 100
+volume   = (A(h) − A(heel)) × length
+```
+
+For example, with diameter 1040 mm and `offset: 0`, a distance reading of 95 mm (depth 945 mm) gives **95.4%** — not the 90.9% the old linear formula reported.
 
 ## How It Works
 

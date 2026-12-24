@@ -7,6 +7,7 @@
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/button/button.h"
+#include "tank_math.h"
 
 #ifdef USE_ESP32
 
@@ -42,9 +43,17 @@ class MagnusHawki : public PollingComponent,
   void set_distance_sensor(sensor::Sensor *sensor) { this->distance_sensor_ = sensor; }
   void set_level_sensor(sensor::Sensor *sensor) { this->level_sensor_ = sensor; }
   void set_battery_sensor(sensor::Sensor *sensor) { this->battery_sensor_ = sensor; }
+  void set_volume_sensor(sensor::Sensor *sensor) { this->volume_sensor_ = sensor; }
   void set_last_read_sensor(text_sensor::TextSensor *sensor) { this->last_read_sensor_ = sensor; }
-  void set_tank_height(float height) { this->tank_height_ = height; }
-  void set_offset(float offset) { this->offset_ = offset; }
+  void set_tank_shape(int shape) { this->geometry_.shape = static_cast<TankShape>(shape); }
+  void set_tank_height(float height) { this->geometry_.tank_height = height; }
+  void set_offset(float offset) { this->geometry_.offset = offset; }
+  void set_tank_diameter(float diameter) { this->geometry_.diameter = diameter; }
+  void set_tank_length(float length) { this->geometry_.length = length; }
+  void set_tank_width(float width) { this->geometry_.width = width; }
+  void set_tank_depth(float depth) { this->geometry_.depth = depth; }
+  void set_tank_dished(bool dished) { this->geometry_.dished = dished; }
+  void set_end_depth(float end_depth) { this->geometry_.end_depth = end_depth; }
 
   /// Called by the button to trigger a fresh radar measurement
   void trigger_fresh_measurement();
@@ -64,6 +73,7 @@ class MagnusHawki : public PollingComponent,
   sensor::Sensor *distance_sensor_{nullptr};
   sensor::Sensor *level_sensor_{nullptr};
   sensor::Sensor *battery_sensor_{nullptr};
+  sensor::Sensor *volume_sensor_{nullptr};
   text_sensor::TextSensor *last_read_sensor_{nullptr};
 
   uint16_t trigger_handle_{0};   // 1960
@@ -74,8 +84,7 @@ class MagnusHawki : public PollingComponent,
 
   uint32_t last_adv_timestamp_{0};  // Reading time of the last decoded advertisement
 
-  float tank_height_{0};
-  float offset_{0};
+  TankGeometry geometry_;
   OpMode mode_{OpMode::IDLE};
   bool fresh_measure_requested_{false};
   bool connect_requested_{false};  // Set when we enable the client; unset connections get dropped
